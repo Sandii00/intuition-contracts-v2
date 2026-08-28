@@ -76,8 +76,12 @@ contract UtilizationGap_PoC is BaseTest {
     function test_bug_multiEpochIdleGap_resetsSystemUtilizationToZero() public {
         bytes32 atomId = createSimpleAtom("poc-bug", ATOM_COST[0], users.alice);
 
-        // --- Epoch N: establish a large, real running utilization total ---
+        // Baseline: atom creation itself is a deposit and already counts toward Alice's
+        // personal utilization. Snapshot it so later assertions compare deltas, not absolutes.
         uint256 epochN = protocol.multiVault.currentEpoch();
+        int256 aliceBaselineAfterCreation = protocol.multiVault.personalUtilization(users.alice, epochN);
+
+        // --- Epoch N: establish a large, real running utilization total ---
         uint256 bigDeposit = 5000 ether;
         makeDeposit(users.alice, users.alice, atomId, CURVE_ID, bigDeposit, 0);
 
@@ -127,9 +131,12 @@ contract UtilizationGap_PoC is BaseTest {
         int256 userUtilBefore = protocol.multiVault.getUserUtilizationInEpoch(users.alice, epochN3 - 1);
         console2.log("per-user getUserUtilizationInEpoch(alice, N+2) over the SAME gap:");
         console2.logInt(userUtilBefore);
+        // Expected = whatever Alice's utilization was right after atom creation, plus the big
+        // deposit -- NOT a hardcoded 5000 ether, since atom creation is itself a small deposit.
+        int256 expectedUserUtil = aliceBaselineAfterCreation + int256(bigDeposit);
         assertEq(
             userUtilBefore,
-            int256(bigDeposit),
+            expectedUserUtil,
             "per-user tracking correctly preserves the true running total across the identical gap"
         );
 
